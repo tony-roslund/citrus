@@ -13,6 +13,6 @@ Comment[ar]=محول ملفات محلي سريع وأدوات سريعة
 Exec=citrus %F
 Icon=citrus
 Terminal=false
-Categories=Utility;AudioVideo;Graphics;
+Categories=Utility;
 MimeType=image/png;image/jpeg;image/webp;image/heic;image/avif;image/tiff;image/gif;image/svg+xml;video/mp4;video/quicktime;video/x-matroska;video/webm;audio/mpeg;audio/mp4;audio/wav;audio/flac;audio/ogg;application/pdf;application/zip;application/x-tar;
 StartupWMClass=citrus
