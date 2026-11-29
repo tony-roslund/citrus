@@ -218,6 +218,12 @@ ApplicationWindow {
     Shortcut { sequence: "Up"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible; onActivated: backend.stepSelection(-1) }
     Shortcut { sequence: "H"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible; onActivated: backend.stepSelection(-1) }
 
+    // Shift + Arrow keys nudge the floating overlay on screen
+    Shortcut { sequence: "Shift+Left"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && overlay; onActivated: overlay.moveBy(-60, 0) }
+    Shortcut { sequence: "Shift+Right"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && overlay; onActivated: overlay.moveBy(60, 0) }
+    Shortcut { sequence: "Shift+Up"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && overlay; onActivated: overlay.moveBy(0, -60) }
+    Shortcut { sequence: "Shift+Down"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && overlay; onActivated: overlay.moveBy(0, 60) }
+
     Shortcut { sequence: "1"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && win.showingWheel; onActivated: backend.runActionByIndex(0) }
     Shortcut { sequence: "2"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && win.showingWheel; onActivated: backend.runActionByIndex(1) }
     Shortcut { sequence: "3"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && win.showingWheel; onActivated: backend.runActionByIndex(2) }

@@ -124,22 +124,47 @@ void OverlayController::applyLayerGeometry() {
     QPoint cursor;
     QRect mon;
     if (queryHyprlandCursor(&cursor, &mon)) {
+        m_monitorSize = mon.size();
         const int localX = cursor.x() - mon.x();
         const int localY = cursor.y() - mon.y();
         const int w = m_window->width() > 0 ? m_window->width() : kOverlaySize;
         const int h = m_window->height() > 0 ? m_window->height() : kOverlaySize;
         const int maxLeft = std::max(kEdgePadding, mon.width() - w - kEdgePadding);
         const int maxTop = std::max(kEdgePadding + 24, mon.height() - h - kEdgePadding);
-        const int left = std::clamp(localX - w / 2, kEdgePadding, maxLeft);
-        const int top = std::clamp(localY - h / 2, kEdgePadding + 24, maxTop);
+        m_left = std::clamp(localX - w / 2, kEdgePadding, maxLeft);
+        m_top = std::clamp(localY - h / 2, kEdgePadding + 24, maxTop);
         layerWin->setAnchors(LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorTop) |
                              LayerShellQt::Window::AnchorLeft);
-        layerWin->setMargins(QMargins(left, top, 0, 0));
+        layerWin->setMargins(QMargins(m_left, m_top, 0, 0));
     } else {
         // Fallback: centered on the active screen.
         layerWin->setAnchors(LayerShellQt::Window::AnchorNone);
         layerWin->setMargins(QMargins(0, 0, 0, 0));
     }
+}
+
+void OverlayController::moveBy(int dx, int dy) {
+    if (!m_window || !m_layerShellActive || (dx == 0 && dy == 0))
+        return;
+
+    auto *layerWin = LayerShellQt::Window::get(m_window);
+    if (!layerWin)
+        return;
+
+    m_dockMode = false;
+    const int w = m_window->width() > 0 ? m_window->width() : kOverlaySize;
+    const int h = m_window->height() > 0 ? m_window->height() : kOverlaySize;
+    const int maxLeft = std::max(kEdgePadding, m_monitorSize.width() - w - kEdgePadding);
+    const int maxTop = std::max(kEdgePadding + 24, m_monitorSize.height() - h - kEdgePadding);
+
+    // Allow the compact orb/wheel to move closer to edges by using a small margin.
+    m_left = std::clamp(m_left + dx, -80, maxLeft + 80);
+    m_top = std::clamp(m_top + dy, 0, maxTop + 80);
+
+    layerWin->setAnchors(LayerShellQt::Window::Anchors(LayerShellQt::Window::AnchorTop) |
+                         LayerShellQt::Window::AnchorLeft);
+    layerWin->setMargins(QMargins(m_left, m_top, 0, 0));
+    m_window->requestUpdate();
 }
 
 void OverlayController::setCircularMask(int diameter) {

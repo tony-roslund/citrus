@@ -26,6 +26,10 @@ public:
     // right screen edge in dock mode).
     Q_INVOKABLE void positionAtCursor();
 
+    // Nudges the floating layer-shell overlay by (dx, dy) logical pixels,
+    // clamped inside the active monitor.
+    Q_INVOKABLE void moveBy(int dx, int dy);
+
     // Updates the circular/pill Wayland input region so clicks outside the
     // visible radial wheel pass straight through to underlying apps.
     Q_INVOKABLE void setCircularMask(int diameter);
@@ -49,4 +53,7 @@ private:
     QQuickWindow *m_window = nullptr;
     bool m_layerShellActive = false;
     bool m_dockMode = false;
+    int m_left = 100;
+    int m_top = 100;
+    QSize m_monitorSize{1920, 1080};
 };

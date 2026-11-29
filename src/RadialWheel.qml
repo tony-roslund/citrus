@@ -57,10 +57,55 @@ Item {
     }
 
     MouseArea {
+        id: interactionArea
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         hoverEnabled: false
-        onClicked: function(mouse) {
+
+        property bool canDragOverlay: false
+        property bool draggingOverlay: false
+        property real pressX: 0
+        property real pressY: 0
+        property real lastMoveTime: 0
+
+        onPressed: function(mouse) {
+            pressX = mouse.x
+            pressY = mouse.y
+            draggingOverlay = false
+            // Allow dragging the floating overlay from:
+            // - anywhere on the compact drop-orb
+            // - the wheel's center hub
+            // - middle-button or Alt+left-drag anywhere on the wheel
+            const onOrb = !wheelRoot.hasFiles && Math.hypot(mouse.x - width / 2, mouse.y - height / 2) <= 86
+            const onHub = wheelRoot.hasFiles && wheelRoot.isInHub(mouse.x, mouse.y)
+            const forceDrag = (mouse.button === Qt.MiddleButton) || (mouse.modifiers & Qt.AltModifier)
+            canDragOverlay = (mouse.button === Qt.LeftButton && (onOrb || onHub)) || forceDrag
+        }
+
+        onPositionChanged: function(mouse) {
+            if (!canDragOverlay || !overlay)
+                return
+            const dx = mouse.x - pressX
+            const dy = mouse.y - pressY
+            if (!draggingOverlay && Math.hypot(dx, dy) < 6)
+                return
+            draggingOverlay = true
+            // Pace margin updates to ~60Hz so Hyprland moves the layer surface
+            // before the next pointer delta arrives, preventing overshoot.
+            const now = Date.now()
+            if (now - lastMoveTime < 16)
+                return
+            lastMoveTime = now
+            overlay.moveBy(Math.round(dx), Math.round(dy))
+        }
+
+        onReleased: function(mouse) {
+            const wasDragging = draggingOverlay
+            canDragOverlay = false
+            draggingOverlay = false
+            if (wasDragging || mouse.button === Qt.MiddleButton)
+                return
+
             if (mouse.button === Qt.RightButton) {
                 if (backend.busy)
                     backend.cancel()
@@ -193,7 +238,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                text: qsTr("O browse · Esc")
+                text: qsTr("Drag · O · Esc")
                 color: "#7e7e92"
                 font.pixelSize: 10
             }

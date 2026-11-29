@@ -68,6 +68,7 @@ Rectangle {
                     { key: "Ctrl+V", desc: qsTr("Paste file paths from clipboard") },
                     { key: "D", desc: qsTr("Choose output folder") },
                     { key: "Ctrl+Z", desc: qsTr("Undo last export") },
+                    { key: "Drag center / Alt", desc: qsTr("Move floating overlay") },
                     { key: "Esc / Right-click", desc: qsTr("Dismiss overlay") },
                     { key: "?", desc: qsTr("Toggle this shortcut list") }
                 ]
