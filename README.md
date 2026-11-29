@@ -2,7 +2,13 @@
 
 ![Citrus](screenshot.png)
 
-Fast, local file converter and quick tools for Omarchy, inspired by Tangerine for Mac. Drop files onto the window (or press `O` to browse), pick a format or tool from the radial wheel with your pointer or number keys, and convert everything locally without ever modifying your originals.
+Floating radial file converter and quick tools for Omarchy, inspired by Tangerine for Mac. Citrus renders as a frameless, transparent Wayland `wlr-layer-shell` overlay right at your cursor — no tiled window, no titlebar, and it auto-dismisses once your conversion finishes.
+
+## Workflows
+
+- **Copy & Summon:** Copy files in your file manager (`Ctrl+C`) and launch Citrus — the radial wheel pops up directly under your cursor with valid formats ready. Click a slice or press `1`–`8`, and it converts and fades away.
+- **Drag & Drop-to-Slice:** Launch Citrus with no files to summon a compact floating drop-orb (clicks outside pass straight through to apps underneath). Drag any file over the orb and it blooms into the matching radial wheel — drop directly onto a format slice to convert in one motion.
+- **Right-Click / CLI:** Open files with Citrus from your file manager or run `citrus photo.png`. Running `citrus` a second time toggles the overlay off.
 
 ## Supported Conversions & Tools
 
@@ -21,8 +27,8 @@ Fast, local file converter and quick tools for Omarchy, inspired by Tangerine fo
 
 | Key | Action |
 | :--- | :--- |
-| `Space` / `Enter` | Run the selected format or tool |
 | `1`–`8` | Trigger a radial wheel slice directly |
+| `Space` / `Enter` | Run the selected format or tool |
 | `Tab` | Switch between **Convert** and **Tools** wheels |
 | `←` / `→` / `H` / `L` | Rotate wheel selection |
 | `O` | Open files via desktop portal |
@@ -30,13 +36,10 @@ Fast, local file converter and quick tools for Omarchy, inspired by Tangerine fo
 | `D` | Choose a custom output folder |
 | `X` / `Backspace` | Clear queued files |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | Undo or redo the last export |
-| `Esc` | Cancel an active conversion or close overlay |
+| `Esc` / Right-click | Cancel conversion or dismiss overlay |
 | `?` | Toggle the shortcuts overlay |
-| `Q` | Quit Citrus |
 
 ## Headless CLI
-
-Citrus can be driven from scripts or agents without a display:
 
 ```sh
 citrus formats photo.png --json

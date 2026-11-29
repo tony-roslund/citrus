@@ -1,13 +1,14 @@
 pkgname=citrus
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
-pkgdesc='Fast local file converter and quick tools with a radial wheel'
+pkgdesc='Floating radial file converter and quick tools for Omarchy'
 arch=('x86_64' 'aarch64')
 license=('MIT')
 depends=(
   'qt6-base'
   'qt6-declarative'
   'qt6-wayland'
+  'layer-shell-qt'
   'xdg-desktop-portal'
   'ffmpeg'
   'imagemagick'

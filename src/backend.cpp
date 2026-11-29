@@ -38,9 +38,10 @@ Backend::~Backend() {
 }
 
 QVariantList Backend::files() const {
+    const QStringList &src = activeFiles();
     QVariantList list;
-    list.reserve(m_files.size());
-    for (const QString &path : m_files) {
+    list.reserve(src.size());
+    for (const QString &path : src) {
         const QFileInfo info(path);
         QVariantMap item;
         item.insert("path", path);
@@ -55,20 +56,21 @@ QVariantList Backend::files() const {
 
 qint64 Backend::totalInputBytes() const {
     qint64 total = 0;
-    for (const QString &path : m_files)
+    for (const QString &path : activeFiles())
         total += Converter::pathSizeBytes(path);
     return total;
 }
 
 QString Backend::categoryId() const {
-    return Converter::categoryId(Converter::detectBatchCategory(m_files));
+    return Converter::categoryId(Converter::detectBatchCategory(activeFiles()));
 }
 
 QString Backend::categoryLabel() const {
-    return Converter::categoryLabel(Converter::detectBatchCategory(m_files));
+    return Converter::categoryLabel(Converter::detectBatchCategory(activeFiles()));
 }
 
 QVariantList Backend::wheelActions() const {
+    const int count = activeFiles().size();
     QVariantList list;
     list.reserve(m_actions.size());
     for (const auto &action : m_actions) {
@@ -78,7 +80,7 @@ QVariantList Backend::wheelActions() const {
         item.insert("label", action.label);
         item.insert("subtitle", action.subtitle);
         item.insert("requiredTool", action.requiredTool);
-        const bool enoughFiles = m_files.size() >= action.minFiles;
+        const bool enoughFiles = count >= action.minFiles;
         const bool enabled = action.available && enoughFiles;
         item.insert("available", enabled);
         QString reason;
@@ -119,6 +121,7 @@ void Backend::addPaths(const QStringList &paths) {
     if (m_busy)
         return;
 
+    m_previewFiles.clear();
     bool changed = false;
     int skipped = 0;
     for (const QString &raw : paths) {
@@ -143,6 +146,97 @@ void Backend::addPaths(const QStringList &paths) {
         emit filesChanged();
     } else if (skipped > 0) {
         setStatus("error", tr("File not found"), tr("Some dropped items do not exist on disk."));
+    }
+}
+
+void Backend::replacePaths(const QStringList &paths) {
+    if (m_busy)
+        return;
+    m_files.clear();
+    m_previewFiles.clear();
+    addPaths(paths);
+}
+
+bool Backend::tryLoadClipboardFiles() {
+    if (m_busy || !m_files.isEmpty())
+        return false;
+    const QClipboard *clipboard = QGuiApplication::clipboard();
+    if (!clipboard || !clipboard->mimeData())
+        return false;
+
+    const QMimeData *mime = clipboard->mimeData();
+    QStringList paths;
+    if (mime->hasUrls()) {
+        for (const QUrl &url : mime->urls()) {
+            const QString local = url.isLocalFile() ? url.toLocalFile() : QString();
+            if (!local.isEmpty() && QFileInfo::exists(local))
+                paths.append(QFileInfo(local).absoluteFilePath());
+        }
+    } else if (mime->hasFormat("x-special/gnome-copied-files")) {
+        const QString raw = QString::fromUtf8(mime->data("x-special/gnome-copied-files"));
+        const QStringList lines = raw.split('\n', Qt::SkipEmptyParts);
+        for (int i = 1; i < lines.size(); ++i) {
+            const QUrl url(lines[i].trimmed());
+            const QString local = url.isLocalFile() ? url.toLocalFile() : QString();
+            if (!local.isEmpty() && QFileInfo::exists(local))
+                paths.append(QFileInfo(local).absoluteFilePath());
+        }
+    }
+
+    if (paths.isEmpty())
+        return false;
+    addPaths(paths);
+    return !m_files.isEmpty();
+}
+
+void Backend::previewUrls(const QList<QUrl> &urls) {
+    if (m_busy)
+        return;
+    QStringList preview;
+    for (const QUrl &url : urls) {
+        const QString local = url.isLocalFile() ? url.toLocalFile() : url.toString();
+        if (!local.isEmpty() && QFileInfo::exists(local))
+            preview.append(QFileInfo(local).absoluteFilePath());
+    }
+    if (preview.isEmpty() || preview == m_previewFiles)
+        return;
+    m_previewFiles = preview;
+    rebuildActions();
+    emit filesChanged();
+}
+
+void Backend::clearPreview() {
+    if (m_previewFiles.isEmpty())
+        return;
+    m_previewFiles.clear();
+    rebuildActions();
+    emit filesChanged();
+}
+
+void Backend::dropAndRun(const QList<QUrl> &urls, int sliceIndex) {
+    if (m_busy)
+        return;
+    QStringList paths;
+    for (const QUrl &url : urls) {
+        const QString local = url.isLocalFile() ? url.toLocalFile() : url.toString();
+        if (!local.isEmpty() && QFileInfo::exists(local))
+            paths.append(QFileInfo(local).absoluteFilePath());
+    }
+    if (paths.isEmpty()) {
+        clearPreview();
+        return;
+    }
+
+    // Replace any previous files with the newly dropped set so one drag-and-drop
+    // gesture converts cleanly without carrying stale items.
+    m_files = paths;
+    m_previewFiles.clear();
+    dismissStatus();
+    rebuildActions();
+    emit filesChanged();
+
+    if (sliceIndex >= 0 && sliceIndex < m_actions.size()) {
+        runActionByIndex(sliceIndex);
     }
 }
 
@@ -390,7 +484,7 @@ void Backend::refreshTranslations() {
 }
 
 void Backend::rebuildActions() {
-    m_actions = Converter::actionsFor(m_files, m_mode);
+    m_actions = Converter::actionsFor(activeFiles(), m_mode);
     if (m_actions.isEmpty()) {
         m_selectedIndex = -1;
     } else if (m_selectedIndex < 0 || m_selectedIndex >= m_actions.size()) {

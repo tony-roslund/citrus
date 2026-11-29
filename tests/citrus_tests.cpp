@@ -199,6 +199,34 @@ private slots:
         QVERIFY(QFileInfo::exists(backend.lastOutputPath()));
     }
 
+    void dragPreviewAndDropToSliceConvertsImmediately()
+    {
+        if (QStandardPaths::findExecutable("magick").isEmpty())
+            QSKIP("ImageMagick not installed");
+
+        QTemporaryDir dir;
+        const QString src = dir.filePath("dragged.png");
+        QImage img(48, 48, QImage::Format_RGB32);
+        img.fill(Qt::darkMagenta);
+        QVERIFY(img.save(src));
+
+        Backend backend;
+        const QList<QUrl> urls{QUrl::fromLocalFile(src)};
+        backend.previewUrls(urls);
+        QVERIFY(backend.previewingDrag());
+        QVERIFY(backend.hasActiveFiles());
+        QVERIFY(!backend.wheelActions().isEmpty());
+
+        backend.clearPreview();
+        QVERIFY(!backend.previewingDrag());
+        QVERIFY(!backend.hasActiveFiles());
+
+        // Drop directly onto slice 0 (JPEG for a PNG input)
+        backend.dropAndRun(urls, 0);
+        QTRY_VERIFY_WITH_TIMEOUT(!backend.busy() && backend.statusKind() == "success", 10000);
+        QVERIFY(QFileInfo(backend.lastOutputPath()).fileName().endsWith(".jpg"));
+    }
+
     void cliInstallsSkillAndRunsHeadlessly()
     {
         QTemporaryDir dir;

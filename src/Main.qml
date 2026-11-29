@@ -5,23 +5,24 @@ import QtQuick.Layouts
 
 ApplicationWindow {
     id: win
-    width: 920
-    height: 680
-    minimumWidth: 680
-    minimumHeight: 520
-    visible: true
+    width: 420
+    height: 420
+    visible: false
     title: "Citrus"
-    color: "#0e0e10"
+    color: "transparent"
+    flags: Qt.FramelessWindowHint
 
     Material.theme: Material.Dark
     Material.accent: theme.accent
     Material.roundedScale: theme.radius
 
     property bool helpVisible: false
-    property bool quitConfirmVisible: false
+    property bool resultHovered: false
 
-    // Locale-aware human byte size formatter; reads translator.language so it
-    // updates live when Omarchy switches language.
+    readonly property bool showingResult: backend.statusKind !== "" && !backend.busy
+    readonly property bool showingWheel: !showingResult && (backend.hasActiveFiles || backend.busy)
+    readonly property bool showingOrb: !showingResult && !showingWheel
+
     function formatBytes(bytes) {
         void translator.language
         if (bytes === undefined || bytes === null || bytes < 0)
@@ -39,89 +40,175 @@ ApplicationWindow {
         return qsTr("%1 GB").arg(gb.toLocaleString(loc, "f", 2))
     }
 
-    function requestQuit() {
-        if (backend.busy) {
-            win.quitConfirmVisible = true
+    // Keep the Wayland input mask tightly matched to the visible floating shape
+    // so clicks outside pass straight through to apps underneath.
+    function syncOverlayState() {
+        if (!overlay)
+            return
+        if (win.helpVisible) {
+            overlay.clearMask()
+            overlay.setExclusiveKeyboard(true)
+            return
+        }
+        if (win.showingResult) {
+            overlay.setPillMask(384, 92)
+            overlay.setExclusiveKeyboard(false)
+            return
+        }
+        if (win.showingWheel) {
+            overlay.setCircularMask(404)
+            // Keep OnDemand while dragging from another app; Exclusive when ready for keys.
+            overlay.setExclusiveKeyboard(!backend.previewingDrag)
+            return
+        }
+        overlay.setCircularMask(178)
+        overlay.setExclusiveKeyboard(false)
+    }
+
+    onHelpVisibleChanged: syncOverlayState()
+    onShowingResultChanged: {
+        syncOverlayState()
+        if (showingResult && backend.statusKind === "success" && backend.qrResult === "") {
+            autoDismissBar.restart()
         } else {
-            Qt.quit()
+            autoDismissBar.stop()
+        }
+    }
+    onShowingWheelChanged: syncOverlayState()
+    Component.onCompleted: syncOverlayState()
+
+    Connections {
+        target: backend
+        function onFilesChanged() { win.syncOverlayState() }
+        function onBusyChanged() { win.syncOverlayState() }
+        function onStatusChanged() {
+            win.syncOverlayState()
+            if (backend.statusKind === "success" && !backend.busy && backend.qrResult === "") {
+                autoDismissBar.restart()
+            } else {
+                autoDismissBar.stop()
+            }
         }
     }
 
-    // Global keyboard shortcuts
+    // Auto-dismiss progress timer (pauses while hovered so Undo/Reveal are effortless)
+    QtObject {
+        id: autoDismissBar
+        property real progress: 1.0
+        property bool running: false
+
+        function restart() {
+            progress = 1.0
+            running = true
+            dismissTick.restart()
+        }
+
+        function stop() {
+            running = false
+            dismissTick.stop()
+            progress = 1.0
+        }
+    }
+
+    Timer {
+        id: dismissTick
+        interval: 40
+        repeat: true
+        onTriggered: {
+            if (!autoDismissBar.running || win.resultHovered || win.helpVisible)
+                return
+            autoDismissBar.progress = Math.max(0.0, autoDismissBar.progress - (40.0 / 2400.0))
+            if (autoDismissBar.progress <= 0.0) {
+                autoDismissBar.stop()
+                Qt.quit()
+            }
+        }
+    }
+
+    // Keyboard shortcuts
     Shortcut { sequence: "?"; context: Qt.ApplicationShortcut; onActivated: win.helpVisible = !win.helpVisible }
-    Shortcut { sequence: "Q"; context: Qt.ApplicationShortcut; onActivated: win.requestQuit() }
+    Shortcut {
+        sequence: "Q"
+        context: Qt.ApplicationShortcut
+        onActivated: {
+            if (backend.busy)
+                backend.cancel()
+            Qt.quit()
+        }
+    }
     Shortcut {
         sequence: "Escape"
         context: Qt.ApplicationShortcut
         onActivated: {
-            if (win.quitConfirmVisible)
-                win.quitConfirmVisible = false
-            else if (win.helpVisible)
+            if (win.helpVisible)
                 win.helpVisible = false
             else if (backend.busy)
                 backend.cancel()
-            else if (backend.statusKind !== "")
-                backend.dismissStatus()
+            else
+                Qt.quit()
         }
     }
     Shortcut {
         sequence: "Space"
         context: Qt.ApplicationShortcut
-        enabled: !win.helpVisible && !win.quitConfirmVisible
+        enabled: !win.helpVisible && !win.showingResult
         onActivated: backend.runSelectedAction()
     }
     Shortcut {
         sequence: "Return"
         context: Qt.ApplicationShortcut
-        enabled: !win.helpVisible && !win.quitConfirmVisible
+        enabled: !win.helpVisible && !win.showingResult
         onActivated: backend.runSelectedAction()
     }
     Shortcut {
         sequence: "Tab"
         context: Qt.ApplicationShortcut
-        enabled: !win.helpVisible && !win.quitConfirmVisible
+        enabled: !win.helpVisible && !win.showingResult
         onActivated: backend.toggleMode()
     }
     Shortcut {
         sequence: "O"
         context: Qt.ApplicationShortcut
-        enabled: !win.helpVisible && !win.quitConfirmVisible
+        enabled: !win.helpVisible
         onActivated: backend.openFileDialog()
     }
     Shortcut {
         sequence: "D"
         context: Qt.ApplicationShortcut
-        enabled: !win.helpVisible && !win.quitConfirmVisible
+        enabled: !win.helpVisible
         onActivated: backend.chooseOutputDirectory()
     }
     Shortcut {
         sequence: "X"
         context: Qt.ApplicationShortcut
-        enabled: !win.helpVisible && !win.quitConfirmVisible
+        enabled: !win.helpVisible
         onActivated: backend.clearFiles()
     }
     Shortcut {
         sequence: "Backspace"
         context: Qt.ApplicationShortcut
-        enabled: !win.helpVisible && !win.quitConfirmVisible
+        enabled: !win.helpVisible
         onActivated: backend.clearFiles()
     }
     Shortcut {
         sequences: [StandardKey.Paste]
         context: Qt.ApplicationShortcut
-        enabled: !win.helpVisible && !win.quitConfirmVisible
+        enabled: !win.helpVisible
         onActivated: backend.pasteFromClipboard()
     }
     Shortcut {
         sequences: [StandardKey.Undo]
         context: Qt.ApplicationShortcut
-        enabled: !win.helpVisible && !win.quitConfirmVisible
-        onActivated: backend.undo()
+        enabled: !win.helpVisible
+        onActivated: {
+            autoDismissBar.stop()
+            backend.undo()
+        }
     }
     Shortcut {
         sequences: [StandardKey.Redo]
         context: Qt.ApplicationShortcut
-        enabled: !win.helpVisible && !win.quitConfirmVisible
+        enabled: !win.helpVisible
         onActivated: backend.redo()
     }
     Shortcut { sequence: "Right"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible; onActivated: backend.stepSelection(1) }
@@ -131,362 +218,86 @@ ApplicationWindow {
     Shortcut { sequence: "Up"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible; onActivated: backend.stepSelection(-1) }
     Shortcut { sequence: "H"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible; onActivated: backend.stepSelection(-1) }
 
-    // Direct 1-8 radial slice triggers
-    Shortcut { sequence: "1"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && !win.quitConfirmVisible; onActivated: backend.runActionByIndex(0) }
-    Shortcut { sequence: "2"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && !win.quitConfirmVisible; onActivated: backend.runActionByIndex(1) }
-    Shortcut { sequence: "3"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && !win.quitConfirmVisible; onActivated: backend.runActionByIndex(2) }
-    Shortcut { sequence: "4"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && !win.quitConfirmVisible; onActivated: backend.runActionByIndex(3) }
-    Shortcut { sequence: "5"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && !win.quitConfirmVisible; onActivated: backend.runActionByIndex(4) }
-    Shortcut { sequence: "6"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && !win.quitConfirmVisible; onActivated: backend.runActionByIndex(5) }
-    Shortcut { sequence: "7"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && !win.quitConfirmVisible; onActivated: backend.runActionByIndex(6) }
-    Shortcut { sequence: "8"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && !win.quitConfirmVisible; onActivated: backend.runActionByIndex(7) }
+    Shortcut { sequence: "1"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && win.showingWheel; onActivated: backend.runActionByIndex(0) }
+    Shortcut { sequence: "2"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && win.showingWheel; onActivated: backend.runActionByIndex(1) }
+    Shortcut { sequence: "3"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && win.showingWheel; onActivated: backend.runActionByIndex(2) }
+    Shortcut { sequence: "4"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && win.showingWheel; onActivated: backend.runActionByIndex(3) }
+    Shortcut { sequence: "5"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && win.showingWheel; onActivated: backend.runActionByIndex(4) }
+    Shortcut { sequence: "6"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && win.showingWheel; onActivated: backend.runActionByIndex(5) }
+    Shortcut { sequence: "7"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && win.showingWheel; onActivated: backend.runActionByIndex(6) }
+    Shortcut { sequence: "8"; context: Qt.ApplicationShortcut; enabled: !win.helpVisible && win.showingWheel; onActivated: backend.runActionByIndex(7) }
 
-    // Right-to-left languages mirror the window; Translator sets the direction.
     Item {
         id: root
         anchors.fill: parent
         LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
         LayoutMirroring.childrenInherit: true
 
-        // Full-window drag-and-drop surface so dropping anywhere loads files.
+        // Full-overlay DropArea: expands orb -> radial wheel live on drag enter
+        // and converts immediately when dropped onto a specific radial slice.
         DropArea {
-            id: windowDrop
+            id: overlayDrop
             anchors.fill: parent
             keys: ["text/uri-list"]
+
+            onEntered: function(drag) {
+                if (drag.hasUrls) {
+                    backend.previewUrls(drag.urls)
+                    win.syncOverlayState()
+                    const idx = wheel.sliceAt(drag.x, drag.y)
+                    if (idx >= 0)
+                        backend.selectSlice(idx)
+                }
+            }
+
+            onPositionChanged: function(drag) {
+                const idx = wheel.sliceAt(drag.x, drag.y)
+                if (idx >= 0)
+                    backend.selectSlice(idx)
+            }
+
+            onExited: {
+                backend.clearPreview()
+                win.syncOverlayState()
+            }
+
             onDropped: function(drop) {
                 if (drop.hasUrls) {
-                    backend.addUrls(drop.urls)
+                    const idx = wheel.sliceAt(drop.x, drop.y)
+                    backend.dropAndRun(drop.urls, idx)
                     drop.acceptProposedAction()
                 }
             }
         }
 
-        ColumnLayout {
+        // Pure floating radial wheel / drop-orb
+        RadialWheel {
+            id: wheel
             anchors.fill: parent
-            anchors.margins: 20
-            spacing: 14
-
-            // Top bar: brand + mode switch + output folder + quick actions
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 12
-
-                // Brand mark
-                RowLayout {
-                    spacing: 8
-
-                    Rectangle {
-                        width: 26
-                        height: 26
-                        radius: Math.min(6, theme.radius)
-                        color: theme.accent
-
-                        Canvas {
-                            anchors.fill: parent
-                            property string fgColor: theme.accentForeground
-                            onFgColorChanged: requestPaint()
-                            onPaint: {
-                                const ctx = getContext("2d")
-                                ctx.clearRect(0, 0, width, height)
-                                const cx = width / 2
-                                const cy = height / 2
-                                ctx.strokeStyle = fgColor
-                                ctx.lineWidth = 1.8
-                                ctx.beginPath()
-                                ctx.arc(cx, cy, 8, 0, Math.PI * 2)
-                                ctx.stroke()
-                                for (let i = 0; i < 6; ++i) {
-                                    const a = (i * Math.PI) / 3 - Math.PI / 2
-                                    ctx.beginPath()
-                                    ctx.moveTo(cx + Math.cos(a) * 2.5, cy + Math.sin(a) * 2.5)
-                                    ctx.lineTo(cx + Math.cos(a) * 8, cy + Math.sin(a) * 8)
-                                    ctx.stroke()
-                                }
-                            }
-                        }
-                    }
-
-                    Text {
-                        text: "Citrus"
-                        color: "#f4f4f8"
-                        font.pixelSize: 16
-                        font.weight: Font.DemiBold
-                    }
-                }
-
-                Item { Layout.fillWidth: true }
-
-                // Mode switch: Convert vs Tools (Tab)
-                Rectangle {
-                    implicitWidth: modeRow.implicitWidth + 8
-                    implicitHeight: 34
-                    radius: theme.radius
-                    color: "#16161b"
-                    border.width: 1
-                    border.color: "#272730"
-
-                    RowLayout {
-                        id: modeRow
-                        anchors.centerIn: parent
-                        spacing: 4
-
-                        Repeater {
-                            model: [
-                                { id: "convert", label: qsTr("Convert") },
-                                { id: "tool", label: qsTr("Tools") }
-                            ]
-
-                            Rectangle {
-                                required property var modelData
-                                readonly property bool active: backend.mode === modelData.id
-                                implicitWidth: Math.max(88, modeLbl.implicitWidth + 24)
-                                implicitHeight: 26
-                                radius: Math.max(0, theme.radius - 2)
-                                color: active ? theme.accent : (modeHover.hovered ? "#22222a" : "transparent")
-
-                                Text {
-                                    id: modeLbl
-                                    anchors.centerIn: parent
-                                    text: modelData.label
-                                    color: active ? theme.accentForeground : "#a4a4b4"
-                                    font.pixelSize: 13
-                                    font.weight: active ? Font.DemiBold : Font.Medium
-                                }
-
-                                HoverHandler { id: modeHover; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: backend.setMode(modelData.id) }
-                            }
-                        }
-                    }
-                }
-
-                Item { Layout.fillWidth: true }
-
-                // Output folder pill
-                Rectangle {
-                    implicitWidth: outRow.implicitWidth + 20
-                    implicitHeight: 34
-                    radius: theme.radius
-                    color: outHover.hovered ? "#202028" : "#16161b"
-                    border.width: 1
-                    border.color: backend.outputDirectory !== "" ? theme.accent : "#272730"
-
-                    RowLayout {
-                        id: outRow
-                        anchors.centerIn: parent
-                        spacing: 6
-
-                        Text {
-                            text: qsTr("Out:")
-                            color: "#777788"
-                            font.pixelSize: 12
-                        }
-
-                        Text {
-                            text: backend.outputDirectoryLabel
-                            color: "#e6e6ee"
-                            font.pixelSize: 12
-                            font.weight: Font.Medium
-                            elide: Text.ElideMiddle
-                            Layout.maximumWidth: 130
-                        }
-
-                        Rectangle {
-                            visible: backend.outputDirectory !== ""
-                            width: 16
-                            height: 16
-                            radius: Math.min(4, theme.radius)
-                            color: resetHover.hovered ? "#343440" : "transparent"
-
-                            Text {
-                                anchors.centerIn: parent
-                                text: "×"
-                                color: "#a0a0b0"
-                                font.pixelSize: 12
-                            }
-                            HoverHandler { id: resetHover; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: backend.resetOutputDirectory() }
-                        }
-                    }
-
-                    HoverHandler { id: outHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: backend.chooseOutputDirectory() }
-                }
-
-                // Open button
-                Rectangle {
-                    implicitWidth: openLbl.implicitWidth + 24
-                    implicitHeight: 34
-                    radius: theme.radius
-                    color: openHover.hovered ? "#23232c" : "#18181f"
-                    border.width: 1
-                    border.color: "#2b2b36"
-
-                    Text {
-                        id: openLbl
-                        anchors.centerIn: parent
-                        text: qsTr("Open")
-                        color: "#ececf2"
-                        font.pixelSize: 13
-                        font.weight: Font.Medium
-                    }
-
-                    HoverHandler { id: openHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: backend.openFileDialog() }
-                }
-
-                // Shortcuts button
-                Rectangle {
-                    width: 34
-                    height: 34
-                    radius: theme.radius
-                    color: helpHover.hovered ? "#23232c" : "#18181f"
-                    border.width: 1
-                    border.color: win.helpVisible ? theme.accent : "#2b2b36"
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "?"
-                        color: win.helpVisible ? theme.accent : "#b0b0c0"
-                        font.pixelSize: 14
-                        font.weight: Font.DemiBold
-                    }
-
-                    HoverHandler { id: helpHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: win.helpVisible = !win.helpVisible }
-                }
-            }
-
-            // Center stage: Radial Wheel
-            RadialWheel {
-                id: wheel
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                dragActive: windowDrop.containsDrag
-                formatBytesFn: win.formatBytes
-            }
-
-            // Result / error / QR notification banner
-            ResultBanner {
-                Layout.fillWidth: true
-                formatBytesFn: win.formatBytes
-            }
-
-            // Bottom queued files strip
-            FileStrip {
-                Layout.fillWidth: true
-                visible: backend.fileCount > 0
-                formatBytesFn: win.formatBytes
-            }
+            visible: !win.showingResult && !win.helpVisible
+            dragActive: overlayDrop.containsDrag
+            formatBytesFn: win.formatBytes
+            onRequestDismiss: Qt.quit()
+            onRequestHelp: win.helpVisible = true
         }
 
-        // Subtle drag border highlight across the window
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: 8
-            radius: theme.radius
-            color: "transparent"
-            border.width: 2
-            border.color: theme.accent
-            visible: windowDrop.containsDrag
-            opacity: 0.85
+        // Sleek floating result pill after conversion (auto-dismisses cleanly)
+        ResultBanner {
+            anchors.centerIn: parent
+            width: 376
+            visible: win.showingResult && !win.helpVisible
+            formatBytesFn: win.formatBytes
+            autoDismissProgress: autoDismissBar.running ? autoDismissBar.progress : 0.0
+            onHoveredChanged: win.resultHovered = hovered
+            onRequestDismiss: Qt.quit()
         }
 
-        // Shortcuts overlay (?)
+        // Compact floating shortcuts card (?)
         ShortcutsOverlay {
-            anchors.fill: parent
+            anchors.centerIn: parent
+            width: 380
             visible: win.helpVisible
             onDismissed: win.helpVisible = false
-        }
-
-        // Confirm quit while conversion is running
-        Rectangle {
-            anchors.fill: parent
-            color: "#cc09090c"
-            visible: win.quitConfirmVisible
-            z: 50
-
-            MouseArea { anchors.fill: parent; onClicked: win.quitConfirmVisible = false }
-
-            Rectangle {
-                anchors.centerIn: parent
-                width: Math.min(420, parent.width - 48)
-                implicitHeight: quitCol.implicitHeight + 40
-                radius: theme.radius
-                color: "#16161b"
-                border.width: 1
-                border.color: "#2c2c36"
-
-                ColumnLayout {
-                    id: quitCol
-                    anchors.fill: parent
-                    anchors.margins: 20
-                    spacing: 14
-
-                    Text {
-                        text: qsTr("Conversion in progress")
-                        color: "#f4f4f8"
-                        font.pixelSize: 16
-                        font.weight: Font.DemiBold
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: qsTr("Cancel the active conversion and quit Citrus?")
-                        color: "#a8a8b8"
-                        font.pixelSize: 13
-                        wrapMode: Text.WordWrap
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 10
-                        Item { Layout.fillWidth: true }
-
-                        Rectangle {
-                            implicitWidth: keepLbl.implicitWidth + 24
-                            implicitHeight: 34
-                            radius: theme.radius
-                            color: keepHover.hovered ? "#262630" : "#1e1e26"
-                            border.width: 1
-                            border.color: "#32323e"
-
-                            Text {
-                                id: keepLbl
-                                anchors.centerIn: parent
-                                text: qsTr("Keep running")
-                                color: "#e6e6ee"
-                                font.pixelSize: 13
-                            }
-                            HoverHandler { id: keepHover; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: win.quitConfirmVisible = false }
-                        }
-
-                        Rectangle {
-                            implicitWidth: quitNowLbl.implicitWidth + 24
-                            implicitHeight: 34
-                            radius: theme.radius
-                            color: theme.accent
-
-                            Text {
-                                id: quitNowLbl
-                                anchors.centerIn: parent
-                                text: qsTr("Cancel and quit")
-                                color: theme.accentForeground
-                                font.pixelSize: 13
-                                font.weight: Font.DemiBold
-                            }
-                            HoverHandler { cursorShape: Qt.PointingHandCursor }
-                            TapHandler {
-                                onTapped: {
-                                    backend.cancel()
-                                    Qt.quit()
-                                }
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 }

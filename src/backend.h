@@ -17,6 +17,8 @@ class Backend : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantList files READ files NOTIFY filesChanged)
     Q_PROPERTY(int fileCount READ fileCount NOTIFY filesChanged)
+    Q_PROPERTY(bool hasActiveFiles READ hasActiveFiles NOTIFY filesChanged)
+    Q_PROPERTY(bool previewingDrag READ previewingDrag NOTIFY filesChanged)
     Q_PROPERTY(qint64 totalInputBytes READ totalInputBytes NOTIFY filesChanged)
     Q_PROPERTY(QString categoryId READ categoryId NOTIFY filesChanged)
     Q_PROPERTY(QString categoryLabel READ categoryLabel NOTIFY filesChanged)
@@ -45,7 +47,9 @@ public:
     ~Backend() override;
 
     QVariantList files() const;
-    int fileCount() const { return m_files.size(); }
+    int fileCount() const { return activeFiles().size(); }
+    bool hasActiveFiles() const { return !activeFiles().isEmpty(); }
+    bool previewingDrag() const { return !m_previewFiles.isEmpty(); }
     qint64 totalInputBytes() const;
     QString categoryId() const;
     QString categoryLabel() const;
@@ -74,6 +78,11 @@ public:
 
     Q_INVOKABLE void addUrls(const QList<QUrl> &urls);
     Q_INVOKABLE void addPaths(const QStringList &paths);
+    Q_INVOKABLE void replacePaths(const QStringList &paths);
+    Q_INVOKABLE bool tryLoadClipboardFiles();
+    Q_INVOKABLE void previewUrls(const QList<QUrl> &urls);
+    Q_INVOKABLE void clearPreview();
+    Q_INVOKABLE void dropAndRun(const QList<QUrl> &urls, int sliceIndex);
     Q_INVOKABLE void pasteFromClipboard();
     Q_INVOKABLE void removeFile(int index);
     Q_INVOKABLE void clearFiles();
@@ -121,6 +130,7 @@ private:
         QStringList generatedPaths;
     };
 
+    const QStringList &activeFiles() const { return m_previewFiles.isEmpty() ? m_files : m_previewFiles; }
     void rebuildActions();
     void startBatch(const QString &actionId);
     void finishBatch(const BatchResult &result);
@@ -130,6 +140,7 @@ private:
 
     FilePicker *m_picker = nullptr;
     QStringList m_files;
+    QStringList m_previewFiles;
     QString m_mode = "convert";
     QList<ActionSpec> m_actions;
     int m_selectedIndex = 0;

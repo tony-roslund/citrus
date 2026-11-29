@@ -2,7 +2,6 @@
     <qresource prefix="/">
         <file alias="Main.qml">Main.qml</file>
         <file alias="RadialWheel.qml">RadialWheel.qml</file>
-        <file alias="FileStrip.qml">FileStrip.qml</file>
         <file alias="ResultBanner.qml">ResultBanner.qml</file>
         <file alias="ShortcutsOverlay.qml">ShortcutsOverlay.qml</file>
         <file alias="skill/SKILL.md">skill/SKILL.md</file>

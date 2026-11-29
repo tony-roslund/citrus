@@ -9,23 +9,25 @@ Item {
     property bool dragActive: false
     property var formatBytesFn: null
 
+    signal requestDismiss()
+    signal requestHelp()
+
     readonly property var actions: backend.wheelActions
     readonly property int sliceCount: actions ? actions.length : 0
-    readonly property bool hasFiles: backend.fileCount > 0
-    readonly property real outerRadius: Math.min(208, Math.max(136, Math.min(width, height) * 0.45))
-    readonly property real innerRadius: outerRadius * 0.44
+    readonly property bool hasFiles: backend.hasActiveFiles
+    readonly property real outerRadius: 194
+    readonly property real innerRadius: 84
     readonly property real midRadius: (outerRadius + innerRadius) * 0.5
     readonly property var activeAction: (sliceCount > 0 && backend.selectedIndex >= 0 && backend.selectedIndex < sliceCount)
                                         ? actions[backend.selectedIndex] : null
 
-    // Map pointer coordinates relative to the wheel center to a slice index.
     function sliceAt(px, py) {
         if (!hasFiles || sliceCount === 0)
             return -1
         const dx = px - width / 2
         const dy = py - height / 2
         const dist = Math.sqrt(dx * dx + dy * dy)
-        if (dist < innerRadius || dist > outerRadius + 10)
+        if (dist < innerRadius || dist > outerRadius + 8)
             return -1
 
         const sliceAngle = (Math.PI * 2) / sliceCount
@@ -43,7 +45,6 @@ Item {
         return Math.sqrt(dx * dx + dy * dy) < innerRadius
     }
 
-    // Track pointer smoothly across the radial wheel
     HoverHandler {
         id: wheelHover
         onPointChanged: {
@@ -57,17 +58,19 @@ Item {
 
     MouseArea {
         anchors.fill: parent
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
         hoverEnabled: false
-        cursorShape: {
-            if (!wheelRoot.hasFiles)
-                return Qt.PointingHandCursor
-            return Qt.ArrowCursor
-        }
         onClicked: function(mouse) {
+            if (mouse.button === Qt.RightButton) {
+                if (backend.busy)
+                    backend.cancel()
+                wheelRoot.requestDismiss()
+                return
+            }
             if (backend.busy)
                 return
             if (!wheelRoot.hasFiles) {
-                backend.openFileDialog()
+                wheelRoot.openIfInsideOrb(mouse.x, mouse.y)
                 return
             }
             const idx = wheelRoot.sliceAt(mouse.x, mouse.y)
@@ -80,122 +83,133 @@ Item {
         }
     }
 
-    // Empty state: centered circular drop target matching the wheel geometry
+    function openIfInsideOrb(px, py) {
+        const dx = px - width / 2
+        const dy = py - height / 2
+        if (Math.sqrt(dx * dx + dy * dy) <= 86)
+            backend.openFileDialog()
+    }
+
+    // Compact floating drop-orb when waiting for files (leaves 95% of desktop clear)
     Item {
+        id: orbContainer
         anchors.centerIn: parent
-        width: wheelRoot.outerRadius * 2
-        height: wheelRoot.outerRadius * 2
-        visible: !wheelRoot.hasFiles
+        width: 172
+        height: 172
+        visible: !wheelRoot.hasFiles && !backend.busy
+        scale: visible ? 1.0 : 0.85
+        opacity: visible ? 1.0 : 0.0
+        Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
 
         Canvas {
-            id: emptyRing
             anchors.fill: parent
             property string accent: theme.accent
-            property bool activeDrag: wheelRoot.dragActive
+            property bool hovering: orbHover.hovered || wheelRoot.dragActive
             onAccentChanged: requestPaint()
-            onActiveDragChanged: requestPaint()
-            onWidthChanged: requestPaint()
+            onHoveringChanged: requestPaint()
 
             onPaint: {
                 const ctx = getContext("2d")
                 ctx.clearRect(0, 0, width, height)
                 const cx = width / 2
                 const cy = height / 2
-                const r = Math.min(cx, cy) - 8
+                const r = 78
 
-                // Soft circular fill
+                // Subtle dark halo so the orb reads crisply over bright windows
                 ctx.beginPath()
-                ctx.arc(cx, cy, r, 0, Math.PI * 2)
-                ctx.fillStyle = activeDrag ? "#1c1d26" : "#131318"
+                ctx.arc(cx, cy, r + 4, 0, Math.PI * 2)
+                ctx.fillStyle = "rgba(0, 0, 0, 0.35)"
                 ctx.fill()
 
-                // Dashed outer ring
-                ctx.save()
+                // Orb fill
                 ctx.beginPath()
                 ctx.arc(cx, cy, r, 0, Math.PI * 2)
-                ctx.setLineDash([8, 7])
-                ctx.lineWidth = activeDrag ? 2.5 : 1.5
-                ctx.strokeStyle = activeDrag ? accent : "#323240"
+                ctx.fillStyle = "rgba(17, 17, 22, 0.94)"
+                ctx.fill()
+
+                // Ring border
+                ctx.beginPath()
+                ctx.arc(cx, cy, r, 0, Math.PI * 2)
+                ctx.lineWidth = hovering ? 2.2 : 1.5
+                ctx.strokeStyle = hovering ? accent : "#343444"
+                ctx.stroke()
+
+                // Subtle inner dashed ring
+                ctx.save()
+                ctx.beginPath()
+                ctx.arc(cx, cy, r - 9, 0, Math.PI * 2)
+                ctx.setLineDash([5, 5])
+                ctx.lineWidth = 1
+                ctx.strokeStyle = hovering ? accent : "#282836"
+                ctx.globalAlpha = hovering ? 0.6 : 0.8
                 ctx.stroke()
                 ctx.restore()
-
-                // Subtle citrus segment hint lines
-                ctx.strokeStyle = "#1f1f28"
-                ctx.lineWidth = 1
-                for (let i = 0; i < 8; ++i) {
-                    const a = (i * Math.PI) / 4 - Math.PI / 2
-                    ctx.beginPath()
-                    ctx.moveTo(cx + Math.cos(a) * (r * 0.62), cy + Math.sin(a) * (r * 0.62))
-                    ctx.lineTo(cx + Math.cos(a) * (r - 12), cy + Math.sin(a) * (r - 12))
-                    ctx.stroke()
-                }
             }
         }
 
+        HoverHandler { id: orbHover; cursorShape: Qt.PointingHandCursor }
+
         ColumnLayout {
             anchors.centerIn: parent
-            width: parent.width * 0.72
-            spacing: 10
+            width: 130
+            spacing: 5
 
-            // Center emblem
-            Rectangle {
+            // Minimal Citrus slice glyph
+            Canvas {
                 Layout.alignment: Qt.AlignHCenter
-                width: 48
-                height: 48
-                radius: 24
-                color: wheelRoot.dragActive ? theme.accent : "#1c1c24"
-                border.width: 1
-                border.color: wheelRoot.dragActive ? theme.accent : "#2f2f3c"
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "+"
-                    color: wheelRoot.dragActive ? theme.accentForeground : theme.accent
-                    font.pixelSize: 26
-                    font.weight: Font.Normal
+                width: 28
+                height: 28
+                property string accent: theme.accent
+                onAccentChanged: requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d")
+                    ctx.clearRect(0, 0, width, height)
+                    const cx = width / 2
+                    const cy = height / 2
+                    ctx.strokeStyle = accent
+                    ctx.lineWidth = 2
+                    ctx.beginPath()
+                    ctx.arc(cx, cy, 11, 0, Math.PI * 2)
+                    ctx.stroke()
+                    for (let i = 0; i < 6; ++i) {
+                        const a = (i * Math.PI) / 3 - Math.PI / 2
+                        ctx.beginPath()
+                        ctx.moveTo(cx + Math.cos(a) * 3.5, cy + Math.sin(a) * 3.5)
+                        ctx.lineTo(cx + Math.cos(a) * 11, cy + Math.sin(a) * 11)
+                        ctx.stroke()
+                    }
                 }
             }
 
             Text {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                text: wheelRoot.dragActive ? qsTr("Release to load files") : qsTr("Drop files here")
+                text: qsTr("Drop files")
                 color: "#f4f4f8"
-                font.pixelSize: 20
+                font.pixelSize: 14
                 font.weight: Font.DemiBold
-                wrapMode: Text.WordWrap
             }
 
             Text {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
-                text: qsTr("Click, press O to browse, or Ctrl+V to paste")
-                color: "#8e8ea0"
-                font.pixelSize: 13
-                wrapMode: Text.WordWrap
-            }
-
-            Text {
-                Layout.fillWidth: true
-                Layout.topMargin: 6
-                horizontalAlignment: Text.AlignHCenter
-                text: qsTr("Images · Video · Audio · PDF · Docs · Archives")
-                color: "#5f5f72"
-                font.pixelSize: 11
-                wrapMode: Text.WordWrap
+                text: qsTr("O browse · Esc")
+                color: "#7e7e92"
+                font.pixelSize: 10
             }
         }
     }
 
-    // Active radial wheel when files are loaded
+    // Pure floating transparent radial wheel (388px circle, zero window chrome)
     Item {
         id: activeWheel
         anchors.centerIn: parent
-        width: wheelRoot.outerRadius * 2
-        height: wheelRoot.outerRadius * 2
-        visible: wheelRoot.hasFiles
+        width: wheelRoot.outerRadius * 2 + 12
+        height: wheelRoot.outerRadius * 2 + 12
+        visible: wheelRoot.hasFiles || backend.busy
+        scale: visible ? 1.0 : 0.82
+        Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
 
-        // Redraw wheel whenever actions, selection, mode, or theme changes
         Canvas {
             id: wheelCanvas
             anchors.fill: parent
@@ -219,14 +233,26 @@ Item {
                 ctx.clearRect(0, 0, width, height)
                 const cx = width / 2
                 const cy = height / 2
-                const rOut = wheelRoot.outerRadius - 4
+                const rOut = wheelRoot.outerRadius
                 const rIn = wheelRoot.innerRadius + 4
 
                 if (count <= 0)
                     return
 
+                // Crisp dark outer halo + backing disc so bright pages underneath
+                // never bleed through the thin seams between slices.
+                ctx.beginPath()
+                ctx.arc(cx, cy, rOut + 5, 0, Math.PI * 2)
+                ctx.fillStyle = "rgba(0, 0, 0, 0.45)"
+                ctx.fill()
+
+                ctx.beginPath()
+                ctx.arc(cx, cy, rOut + 1, 0, Math.PI * 2)
+                ctx.fillStyle = "rgba(10, 10, 14, 0.90)"
+                ctx.fill()
+
                 const sliceAngle = (Math.PI * 2) / count
-                const gapAngle = count > 1 ? 0.022 : 0.0
+                const gapAngle = count > 1 ? 0.024 : 0.0
 
                 for (let i = 0; i < count; ++i) {
                     const start = -Math.PI / 2 - sliceAngle / 2 + i * sliceAngle + gapAngle / 2
@@ -244,34 +270,34 @@ Item {
                         ctx.fillStyle = accent
                         ctx.fill()
                     } else if (isSelected && !isAvailable) {
-                        ctx.fillStyle = "#2b2226"
+                        ctx.fillStyle = "rgba(46, 28, 34, 0.96)"
                         ctx.fill()
                         ctx.strokeStyle = "#f7768e"
                         ctx.lineWidth = 1.5
                         ctx.stroke()
                     } else {
-                        ctx.fillStyle = isAvailable ? "#18181f" : "#131318"
+                        ctx.fillStyle = isAvailable ? "rgba(21, 21, 28, 0.95)" : "rgba(16, 16, 22, 0.90)"
                         ctx.fill()
-                        ctx.strokeStyle = isAvailable ? "#282834" : "#1f1f26"
+                        ctx.strokeStyle = isAvailable ? "#2d2d3b" : "#22222c"
                         ctx.lineWidth = 1.2
                         ctx.stroke()
                     }
                 }
 
-                // Center hub background (true circle)
+                // Center hub (true circle)
                 ctx.beginPath()
-                ctx.arc(cx, cy, wheelRoot.innerRadius - 2, 0, Math.PI * 2)
-                ctx.fillStyle = "#111116"
+                ctx.arc(cx, cy, wheelRoot.innerRadius - 1, 0, Math.PI * 2)
+                ctx.fillStyle = "rgba(14, 14, 19, 0.97)"
                 ctx.fill()
-                ctx.strokeStyle = isBusy ? "#2a2a36" : "#2c2c38"
+                ctx.strokeStyle = "#303040"
                 ctx.lineWidth = 1.5
                 ctx.stroke()
 
-                // Animated progress ring on center hub while converting
+                // Progress arc when converting
                 if (isBusy) {
-                    const p = Math.max(0.08, progress)
+                    const p = Math.max(0.1, progress)
                     ctx.beginPath()
-                    ctx.arc(cx, cy, wheelRoot.innerRadius - 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p, false)
+                    ctx.arc(cx, cy, wheelRoot.innerRadius - 1, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p, false)
                     ctx.strokeStyle = accent
                     ctx.lineWidth = 3.5
                     ctx.stroke()
@@ -279,7 +305,7 @@ Item {
             }
         }
 
-        // Slice labels positioned around the radial ring
+        // Radial slice labels
         Repeater {
             model: wheelRoot.actions
 
@@ -289,26 +315,25 @@ Item {
 
                 readonly property real sliceAngle: (Math.PI * 2) / Math.max(1, wheelRoot.sliceCount)
                 readonly property real midAngle: -Math.PI / 2 + index * sliceAngle
-                readonly property real labelRadius: wheelRoot.midRadius
                 readonly property bool isSelected: index === backend.selectedIndex && !backend.busy
                 readonly property bool isAvailable: modelData.available
 
-                width: Math.min(108, wheelRoot.outerRadius * 0.56)
-                height: 44
-                x: activeWheel.width / 2 + Math.cos(midAngle) * labelRadius - width / 2
-                y: activeWheel.height / 2 + Math.sin(midAngle) * labelRadius - height / 2
+                width: 98
+                height: 42
+                x: activeWheel.width / 2 + Math.cos(midAngle) * wheelRoot.midRadius - width / 2
+                y: activeWheel.height / 2 + Math.sin(midAngle) * wheelRoot.midRadius - height / 2
 
                 Column {
                     anchors.centerIn: parent
                     width: parent.width
-                    spacing: 2
+                    spacing: 1
 
                     Text {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         text: String(index + 1)
                         color: isSelected && isAvailable ? theme.accentForeground
-                             : isAvailable ? "#6b6b7e" : "#444452"
+                             : isAvailable ? "#6d6d82" : "#484858"
                         opacity: isSelected && isAvailable ? 0.72 : 1.0
                         font.pixelSize: 10
                         font.weight: Font.DemiBold
@@ -319,8 +344,8 @@ Item {
                         horizontalAlignment: Text.AlignHCenter
                         text: modelData.label
                         color: isSelected && isAvailable ? theme.accentForeground
-                             : isAvailable ? "#f0f0f6" : "#626272"
-                        font.pixelSize: wheelRoot.sliceCount > 6 ? 13 : 14
+                             : isAvailable ? "#f2f2f8" : "#646476"
+                        font.pixelSize: wheelRoot.sliceCount > 6 ? 12 : 13
                         font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
@@ -331,45 +356,60 @@ Item {
         // Center hub content
         Item {
             anchors.centerIn: parent
-            width: wheelRoot.innerRadius * 1.72
-            height: wheelRoot.innerRadius * 1.72
+            width: wheelRoot.innerRadius * 1.66
+            height: wheelRoot.innerRadius * 1.66
 
-            // Idle hub summary
             ColumnLayout {
                 anchors.centerIn: parent
                 width: parent.width
                 spacing: 4
                 visible: !backend.busy
 
+                // Clickable Convert / Tools pill right inside the hub (Tab flips)
                 Rectangle {
                     Layout.alignment: Qt.AlignHCenter
-                    implicitWidth: catLbl.implicitWidth + 14
+                    implicitWidth: modeRow.implicitWidth + 14
                     implicitHeight: 20
                     radius: Math.min(4, theme.radius)
-                    color: "#1e1e28"
+                    color: modeHubHover.hovered ? "#292938" : "#1e1e28"
                     border.width: 1
-                    border.color: "#2e2e3c"
+                    border.color: modeHubHover.hovered ? theme.accent : "#323244"
 
-                    Text {
-                        id: catLbl
+                    RowLayout {
+                        id: modeRow
                         anchors.centerIn: parent
-                        text: backend.categoryLabel
-                        color: theme.accent
-                        font.pixelSize: 10
-                        font.weight: Font.DemiBold
+                        spacing: 4
+
+                        Text {
+                            text: backend.mode === "convert" ? qsTr("Convert") : qsTr("Tools")
+                            color: theme.accent
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                        }
+
+                        Text {
+                            text: "⇄"
+                            color: "#77778c"
+                            font.pixelSize: 10
+                        }
                     }
+
+                    HoverHandler { id: modeHubHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: backend.toggleMode() }
                 }
 
+                // Active slice title
                 Text {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
                     text: wheelRoot.activeAction ? wheelRoot.activeAction.label : ""
-                    color: "#f4f4f8"
+                    color: "#f6f6fa"
                     font.pixelSize: 18
                     font.weight: Font.Bold
                     elide: Text.ElideRight
                 }
 
+                // Active slice detail or disabled reason
                 Text {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
@@ -380,11 +420,12 @@ Item {
                             return wheelRoot.activeAction.disabledReason
                         return wheelRoot.activeAction.subtitle
                     }
-                    color: (wheelRoot.activeAction && !wheelRoot.activeAction.available) ? "#f7768e" : "#9696a8"
+                    color: (wheelRoot.activeAction && !wheelRoot.activeAction.available) ? "#f7768e" : "#9898ac"
                     font.pixelSize: 11
                     elide: Text.ElideRight
                 }
 
+                // Loaded file name / count + size
                 Text {
                     Layout.fillWidth: true
                     Layout.topMargin: 2
@@ -392,19 +433,30 @@ Item {
                     text: {
                         void translator.language
                         const sizeStr = wheelRoot.formatBytesFn ? wheelRoot.formatBytesFn(backend.totalInputBytes) : ""
+                        if (backend.fileCount === 1 && backend.files.length === 1)
+                            return backend.files[0].name
                         return qsTr("%n files", "", backend.fileCount) + (sizeStr ? " · " + sizeStr : "")
                     }
-                    color: "#6b6b7e"
+                    color: "#75758a"
                     font.pixelSize: 10
-                    elide: Text.ElideRight
+                    elide: Text.ElideMiddle
+                }
+
+                // Subtle hint row (Tab · ? · Esc)
+                Text {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    text: backend.previewingDrag ? qsTr("Drop on slice") : qsTr("Tab · ? · Esc")
+                    color: backend.previewingDrag ? theme.accent : "#525264"
+                    font.pixelSize: 9
                 }
             }
 
-            // Busy hub progress
+            // Busy progress inside center hub
             ColumnLayout {
                 anchors.centerIn: parent
                 width: parent.width
-                spacing: 5
+                spacing: 4
                 visible: backend.busy
 
                 Text {
@@ -437,18 +489,5 @@ Item {
                 }
             }
         }
-    }
-
-    // Mode hint strip underneath the wheel when loaded
-    Text {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 2
-        visible: wheelRoot.hasFiles && !backend.busy
-        text: backend.mode === "convert"
-              ? qsTr("Space to convert · 1–8 quick pick · Tab for Tools")
-              : qsTr("Space to run · 1–8 quick pick · Tab for Convert")
-        color: "#6a6a7c"
-        font.pixelSize: 12
     }
 }

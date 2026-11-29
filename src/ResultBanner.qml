@@ -5,18 +5,24 @@ import QtQuick.Layouts
 
 Rectangle {
     id: banner
-    visible: backend.statusKind !== ""
-    implicitHeight: visible ? bannerRow.implicitHeight + 20 : 0
+    implicitHeight: bannerRow.implicitHeight + 24
     radius: theme.radius
-    color: backend.statusKind === "error" ? "#23161a"
-         : backend.statusKind === "success" ? "#151d1a"
-         : "#181820"
-    border.width: 1
-    border.color: backend.statusKind === "error" ? "#663240"
-                : backend.statusKind === "success" ? "#2a4e3d"
-                : "#2d2d3a"
+    color: backend.statusKind === "error" ? "#f523151a"
+         : backend.statusKind === "success" ? "#f5131c18"
+         : "#f516161e"
+    border.width: 1.5
+    border.color: backend.statusKind === "error" ? "#7a3648"
+                : backend.statusKind === "success" ? "#31604a"
+                : "#323242"
+    clip: true
 
     property var formatBytesFn: null
+    property real autoDismissProgress: 0.0
+    readonly property bool hovered: pillHover.hovered
+
+    signal requestDismiss()
+
+    HoverHandler { id: pillHover }
 
     function savingsText() {
         void translator.language
@@ -36,12 +42,11 @@ Rectangle {
     RowLayout {
         id: bannerRow
         anchors.fill: parent
-        anchors.margins: 10
+        anchors.margins: 12
         anchors.leftMargin: 14
-        anchors.rightMargin: 12
-        spacing: 12
+        anchors.rightMargin: 10
+        spacing: 10
 
-        // Status dot
         Rectangle {
             width: 8
             height: 8
@@ -57,7 +62,7 @@ Rectangle {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: 6
 
                 Text {
                     text: backend.statusTitle
@@ -70,8 +75,10 @@ Rectangle {
                     visible: banner.savingsText() !== ""
                     text: banner.savingsText()
                     color: "#9ece6a"
-                    font.pixelSize: 12
+                    font.pixelSize: 11
                     font.weight: Font.Medium
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
                 }
             }
 
@@ -79,17 +86,16 @@ Rectangle {
                 Layout.fillWidth: true
                 visible: backend.statusDetail !== ""
                 text: backend.qrResult !== "" ? backend.qrResult : backend.statusDetail
-                color: "#b4b4c4"
-                font.pixelSize: 12
+                color: "#b4b4c6"
+                font.pixelSize: 11
                 elide: Text.ElideMiddle
             }
         }
 
-        // Copy button for QR code output
         Rectangle {
             visible: backend.qrResult !== ""
-            implicitWidth: copyLbl.implicitWidth + 18
-            implicitHeight: 30
+            implicitWidth: copyLbl.implicitWidth + 14
+            implicitHeight: 28
             radius: Math.min(4, theme.radius)
             color: theme.accent
 
@@ -98,72 +104,84 @@ Rectangle {
                 anchors.centerIn: parent
                 text: qsTr("Copy")
                 color: theme.accentForeground
-                font.pixelSize: 12
+                font.pixelSize: 11
                 font.weight: Font.DemiBold
             }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: backend.copyQrResult() }
         }
 
-        // Reveal in Folder button
         Rectangle {
             visible: backend.lastOutputPath !== ""
-            implicitWidth: revealLbl.implicitWidth + 18
-            implicitHeight: 30
+            implicitWidth: revealLbl.implicitWidth + 14
+            implicitHeight: 28
             radius: Math.min(4, theme.radius)
-            color: revealHover.hovered ? "#282834" : "#1f1f29"
+            color: revealHover.hovered ? "#2a2a38" : "#1f1f2a"
             border.width: 1
-            border.color: "#323242"
+            border.color: "#363646"
 
             Text {
                 id: revealLbl
                 anchors.centerIn: parent
                 text: qsTr("Reveal")
                 color: "#ececf2"
-                font.pixelSize: 12
+                font.pixelSize: 11
                 font.weight: Font.Medium
             }
             HoverHandler { id: revealHover; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: backend.revealLastOutput() }
+            TapHandler {
+                onTapped: {
+                    backend.revealLastOutput()
+                    banner.requestDismiss()
+                }
+            }
         }
 
-        // Undo button
         Rectangle {
             visible: backend.statusKind === "success" && backend.canUndo && backend.lastOutputPath !== ""
-            implicitWidth: undoLbl.implicitWidth + 18
-            implicitHeight: 30
+            implicitWidth: undoLbl.implicitWidth + 14
+            implicitHeight: 28
             radius: Math.min(4, theme.radius)
-            color: undoHover.hovered ? "#282834" : "#1f1f29"
+            color: undoHover.hovered ? "#2a2a38" : "#1f1f2a"
             border.width: 1
-            border.color: "#323242"
+            border.color: "#363646"
 
             Text {
                 id: undoLbl
                 anchors.centerIn: parent
                 text: qsTr("Undo")
                 color: "#c4c4d4"
-                font.pixelSize: 12
+                font.pixelSize: 11
                 font.weight: Font.Medium
             }
             HoverHandler { id: undoHover; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: backend.undo() }
         }
 
-        // Dismiss
         Rectangle {
-            width: 24
-            height: 24
+            width: 22
+            height: 22
             radius: Math.min(4, theme.radius)
-            color: closeHover.hovered ? "#2c2c38" : "transparent"
+            color: closeHover.hovered ? "#2e2e3c" : "transparent"
 
             Text {
                 anchors.centerIn: parent
                 text: "×"
-                color: "#9090a2"
+                color: "#9090a4"
                 font.pixelSize: 14
             }
             HoverHandler { id: closeHover; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: backend.dismissStatus() }
+            TapHandler { onTapped: banner.requestDismiss() }
         }
+    }
+
+    // Subtle shrinking auto-dismiss progress hairline along bottom edge
+    Rectangle {
+        visible: banner.autoDismissProgress > 0.0
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        height: 2
+        width: parent.width * banner.autoDismissProgress
+        color: theme.accent
     }
 }
