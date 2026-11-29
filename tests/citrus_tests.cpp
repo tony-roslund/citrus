@@ -229,6 +229,8 @@ private slots:
 
     void cliInstallsSkillAndRunsHeadlessly()
     {
+        QCOMPARE(Cli::run({"citrus", "guide"}), 0);
+
         QTemporaryDir dir;
         const QString skillDir = dir.filePath("skill");
         QCOMPARE(Cli::run({"citrus", "skill", "install", "--dir", skillDir, "--json"}), 0);

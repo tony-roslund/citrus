@@ -127,6 +127,7 @@ ApplicationWindow {
 
     // Keyboard shortcuts
     Shortcut { sequence: "?"; context: Qt.ApplicationShortcut; onActivated: win.helpVisible = !win.helpVisible }
+    Shortcut { sequence: "F1"; context: Qt.ApplicationShortcut; onActivated: win.helpVisible = !win.helpVisible }
     Shortcut {
         sequence: "Q"
         context: Qt.ApplicationShortcut
@@ -298,10 +299,11 @@ ApplicationWindow {
             onRequestDismiss: Qt.quit()
         }
 
-        // Compact floating shortcuts card (?)
+        // Compact floating help & shortcuts card (? / F1)
         ShortcutsOverlay {
             anchors.centerIn: parent
-            width: 380
+            width: 396
+            height: 404
             visible: win.helpVisible
             onDismissed: win.helpVisible = false
         }

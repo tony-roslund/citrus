@@ -242,6 +242,35 @@ Item {
                 color: "#7e7e92"
                 font.pixelSize: 10
             }
+
+            // Clickable ? Help pill right on the drop-orb
+            Rectangle {
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 2
+                implicitWidth: orbHelpLbl.implicitWidth + 14
+                implicitHeight: 18
+                radius: Math.min(4, theme.radius)
+                color: orbHelpMouse.containsMouse ? "#2a2a38" : "#1c1c26"
+                border.width: 1
+                border.color: orbHelpMouse.containsMouse ? theme.accent : "#303042"
+
+                Text {
+                    id: orbHelpLbl
+                    anchors.centerIn: parent
+                    text: qsTr("? Help")
+                    color: orbHelpMouse.containsMouse ? theme.accent : "#9090a6"
+                    font.pixelSize: 9
+                    font.weight: Font.DemiBold
+                }
+
+                MouseArea {
+                    id: orbHelpMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: wheelRoot.requestHelp()
+                }
+            }
         }
     }
 
@@ -416,9 +445,9 @@ Item {
                     implicitWidth: modeRow.implicitWidth + 14
                     implicitHeight: 20
                     radius: Math.min(4, theme.radius)
-                    color: modeHubHover.hovered ? "#292938" : "#1e1e28"
+                    color: modeHubMouse.containsMouse ? "#292938" : "#1e1e28"
                     border.width: 1
-                    border.color: modeHubHover.hovered ? theme.accent : "#323244"
+                    border.color: modeHubMouse.containsMouse ? theme.accent : "#323244"
 
                     RowLayout {
                         id: modeRow
@@ -439,8 +468,13 @@ Item {
                         }
                     }
 
-                    HoverHandler { id: modeHubHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: backend.toggleMode() }
+                    MouseArea {
+                        id: modeHubMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: backend.toggleMode()
+                    }
                 }
 
                 // Active slice title
@@ -487,13 +521,43 @@ Item {
                     elide: Text.ElideMiddle
                 }
 
-                // Subtle hint row (Tab · ? · Esc)
+                // Subtle drag hint or clickable ? Help pill
                 Text {
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignHCenter
-                    text: backend.previewingDrag ? qsTr("Drop on slice") : qsTr("Tab · ? · Esc")
-                    color: backend.previewingDrag ? theme.accent : "#525264"
+                    visible: backend.previewingDrag
+                    text: qsTr("Drop on slice")
+                    color: theme.accent
                     font.pixelSize: 9
+                    font.weight: Font.DemiBold
+                }
+
+                Rectangle {
+                    Layout.alignment: Qt.AlignHCenter
+                    visible: !backend.previewingDrag
+                    implicitWidth: hubHelpLbl.implicitWidth + 12
+                    implicitHeight: 16
+                    radius: Math.min(4, theme.radius)
+                    color: hubHelpMouse.containsMouse ? "#292938" : "transparent"
+                    border.width: hubHelpMouse.containsMouse ? 1 : 0
+                    border.color: theme.accent
+
+                    Text {
+                        id: hubHelpLbl
+                        anchors.centerIn: parent
+                        text: qsTr("? Help · Tab · Esc")
+                        color: hubHelpMouse.containsMouse ? theme.accent : "#5c5c70"
+                        font.pixelSize: 9
+                        font.weight: Font.Medium
+                    }
+
+                    MouseArea {
+                        id: hubHelpMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: wheelRoot.requestHelp()
+                    }
                 }
             }
 

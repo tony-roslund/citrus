@@ -4,6 +4,7 @@
         <file alias="RadialWheel.qml">RadialWheel.qml</file>
         <file alias="ResultBanner.qml">ResultBanner.qml</file>
         <file alias="ShortcutsOverlay.qml">ShortcutsOverlay.qml</file>
+        <file alias="HELP.md">../HELP.md</file>
         <file alias="skill/SKILL.md">skill/SKILL.md</file>
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="i18n/da.json">i18n/da.json</file>

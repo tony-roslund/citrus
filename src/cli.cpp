@@ -26,7 +26,8 @@ void printHelp() {
     writeOut(R"(citrus — Fast local file converter and quick tools
 
 Usage:
-  citrus [open] [files...]                      Launch the desktop window
+  citrus [open] [files...]                      Launch the floating overlay
+  citrus guide                                  Print the full help guide
   citrus formats <files...> [--json]            List valid formats and tools
   citrus convert <format> <files...> [options]  Convert files locally
   citrus tool <tool-id> <files...> [options]    Run a quick tool on files
@@ -224,7 +225,7 @@ bool Cli::isHeadlessCommand(int argc, char *argv[]) {
         return false;
     const QString cmd = QString::fromLocal8Bit(argv[1]);
     static const QSet<QString> headless{
-        "convert", "tool", "formats", "skill",
+        "convert", "tool", "formats", "skill", "guide",
         "-h", "--help", "help", "-v", "--version", "version",
     };
     return headless.contains(cmd);
@@ -237,6 +238,15 @@ int Cli::run(const QStringList &args) {
     const QString cmd = args[1];
     if (cmd == "-h" || cmd == "--help" || cmd == "help") {
         printHelp();
+        return 0;
+    }
+    if (cmd == "guide") {
+        QFile guide(":/HELP.md");
+        if (!guide.open(QIODevice::ReadOnly)) {
+            writeErr("Bundled help guide is missing.");
+            return 1;
+        }
+        QTextStream(stdout) << QString::fromUtf8(guide.readAll());
         return 0;
     }
     if (cmd == "-v" || cmd == "--version" || cmd == "version") {

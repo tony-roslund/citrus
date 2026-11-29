@@ -1,6 +1,6 @@
 pkgname=citrus
 pkgver=0.2.0
-pkgrel=2
+pkgrel=3
 pkgdesc='Floating radial file converter and quick tools for Omarchy'
 arch=('x86_64' 'aarch64')
 license=('MIT')
@@ -36,6 +36,7 @@ package() {
   cd "$startdir/.."
   install -Dm755 build/citrus "$pkgdir/usr/bin/citrus"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 HELP.md "$pkgdir/usr/share/doc/$pkgname/HELP.md"
   install -Dm644 "$startdir/citrus.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/citrus.svg"
   install -Dm644 "$startdir/citrus.desktop" "$pkgdir/usr/share/applications/citrus.desktop"
 }
