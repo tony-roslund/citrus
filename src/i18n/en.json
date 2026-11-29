@@ -1,0 +1,5 @@
+{
+  "%n files": { "one": "%n file", "other": "%n files" },
+  "%n files saved": { "one": "%n file saved", "other": "%n files saved" },
+  "Removed %n generated item": { "one": "Removed %n generated item", "other": "Removed %n generated items" }
+}

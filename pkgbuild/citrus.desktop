@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Citrus
+Name[ar]=سيتروس
+Comment=Fast local file converter and quick tools
+Comment[da]=Hurtig lokal filkonvertering og værktøjer
+Comment[de]=Schneller lokaler Dateikonverter und Werkzeuge
+Comment[es]=Conversor local de archivos y herramientas rápidas
+Comment[fr]=Convertisseur local de fichiers et outils rapides
+Comment[ja]=高速ローカルファイル変換・クイックツール
+Comment[pt]=Conversor local de arquivos e ferramentas rápidas
+Comment[ar]=محول ملفات محلي سريع وأدوات سريعة
+Exec=citrus %F
+Icon=citrus
+Terminal=false
+Categories=Utility;AudioVideo;Graphics;
+MimeType=image/png;image/jpeg;image/webp;image/heic;image/avif;image/tiff;image/gif;image/svg+xml;video/mp4;video/quicktime;video/x-matroska;video/webm;audio/mpeg;audio/mp4;audio/wav;audio/flac;audio/ogg;application/pdf;application/zip;application/x-tar;
+StartupWMClass=citrus
