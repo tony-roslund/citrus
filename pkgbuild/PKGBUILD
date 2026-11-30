@@ -3,6 +3,7 @@ pkgver=0.2.0
 pkgrel=3
 pkgdesc='Floating radial file converter and quick tools for Omarchy'
 arch=('x86_64' 'aarch64')
+url='https://github.com/tony-roslund/citrus'
 license=('MIT')
 depends=(
   'qt6-base'

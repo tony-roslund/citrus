@@ -2,13 +2,35 @@
 
 ![Citrus](screenshot.png)
 
-Floating radial file converter and quick tools for Omarchy, inspired by Tangerine for Mac. Citrus renders as a frameless, transparent Wayland `wlr-layer-shell` overlay right at your cursor — no tiled window, no titlebar, and it auto-dismisses once your conversion finishes.
+Floating radial file converter and quick tools for [Omarchy](https://omarchy.org/) and Hyprland, inspired by Tangerine for Mac. Citrus renders as a frameless, transparent Wayland `wlr-layer-shell` overlay right at your cursor — no tiled window, no titlebar, and it auto-dismisses once your conversion finishes.
+
+All conversions run 100% locally on your machine using standard Linux CLI tools (`magick`, `ffmpeg`, `gs`, `poppler`, `qpdf`, `libreoffice`, `tar`, `zip`, `zbarimg`) and never modify your original files.
+
+## Install (Omarchy / Arch Linux)
+
+```sh
+git clone https://github.com/tony-roslund/citrus.git
+cd citrus
+./bin/install
+```
+
+This builds Citrus with `qmake6` + `make` and installs the Arch package (`citrus` binary, desktop entry, icon, and [HELP.md](HELP.md)).
+
+### Optional: Global Hyprland Keybinding (Omarchy)
+
+Add this to `~/.config/hypr/bindings.lua` and run `hyprctl reload` to summon or toggle Citrus from anywhere:
+
+```lua
+-- Citrus: floating radial file converter overlay.
+o.bind("SUPER + ALT + C", "Citrus", "citrus")
+```
 
 ## Workflows
 
-- **Copy & Summon:** Copy files in your file manager (`Ctrl+C`) and launch Citrus — the radial wheel pops up directly under your cursor with valid formats ready. Click a slice or press `1`–`8`, and it converts and fades away.
-- **Drag & Drop-to-Slice:** Launch Citrus with no files to summon a compact floating drop-orb (clicks outside pass straight through to apps underneath). Drag any file over the orb and it blooms into the matching radial wheel — drop directly onto a format slice to convert in one motion.
+- **Copy & Summon:** Copy files in your file manager (`Ctrl+C`) and summon Citrus — the radial wheel pops up directly at your cursor with valid formats ready. Click a slice or press `1`–`8`, and it converts and fades away.
+- **Drag & Drop-to-Slice:** Summon Citrus with no files to get a compact floating drop-orb (clicks outside pass straight through to apps underneath). Drag any file over the orb to bloom the matching radial wheel, and drop straight onto a format slice to convert in one motion.
 - **Right-Click / CLI:** Open files with Citrus from your file manager or run `citrus photo.png`. Running `citrus` a second time toggles the overlay off.
+- **Built-in Help:** Click **`? Help`** on the orb or wheel center, press **`?`** / **`F1`**, or run `citrus guide` in a terminal. See [HELP.md](HELP.md) for the full guide.
 
 ## Supported Conversions & Tools
 
@@ -36,25 +58,27 @@ Floating radial file converter and quick tools for Omarchy, inspired by Tangerin
 | `D` | Choose a custom output folder |
 | `X` / `Backspace` | Clear queued files |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | Undo or redo the last export |
+| `Drag center` / `Shift + Arrows` | Move the floating overlay |
+| `?` / `F1` | Toggle the built-in help guide |
 | `Esc` / Right-click | Cancel conversion or dismiss overlay |
-| `?` | Toggle the shortcuts overlay |
 
 ## Headless CLI
 
 ```sh
-citrus formats photo.png --json
-citrus convert webp photo.png --json
+citrus guide                              # Print the built-in help guide
+citrus formats photo.png --json           # List valid formats and tools
+citrus convert webp photo.png --json      # Convert headlessly
 citrus tool compress hero.jpg --out ./exports --json
 citrus tool merge-pdf part1.pdf part2.pdf --json
-citrus skill install
+citrus skill install                      # Install the bundled agent skill
 ```
 
-## Build & Install
+## Development
 
 ```sh
 ./bin/build     # Compile build/citrus with qmake6 + make
 ./bin/test      # Run the offscreen Qt Test suite
-./bin/install   # Build and install the Arch package into the launcher
+./bin/install   # Build and install the Arch package
 ```
 
 ## License
