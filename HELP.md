@@ -1,6 +1,6 @@
 # Citrus Help Guide
 
-Citrus is a fast, local floating file converter and quick-tools overlay for Omarchy. All conversions run locally on your machine and never modify your original files.
+Citrus is a fast, local floating file converter and quick-tools overlay for Omarchy, inspired by Tangerine for Mac (https://tangerineformac.com). All conversions run locally on your machine and never modify your original files.
 
 ## Ways to Use Citrus
 

@@ -2,9 +2,13 @@
 
 ![Citrus](screenshot.png)
 
-Floating radial file converter and quick tools for [Omarchy](https://omarchy.org/) and Hyprland, inspired by Tangerine for Mac. Citrus renders as a frameless, transparent Wayland `wlr-layer-shell` overlay right at your cursor — no tiled window, no titlebar, and it auto-dismisses once your conversion finishes.
+Floating radial file converter and quick tools for [Omarchy](https://omarchy.org/) and Hyprland, inspired by [Tangerine for Mac](https://tangerineformac.com). Citrus renders as a frameless, transparent Wayland `wlr-layer-shell` overlay right at your cursor — no tiled window, no titlebar, and it auto-dismisses once your conversion finishes.
 
 All conversions run 100% locally on your machine using standard Linux CLI tools (`magick`, `ffmpeg`, `gs`, `poppler`, `qpdf`, `libreoffice`, `tar`, `zip`, `zbarimg`) and never modify your original files.
+
+## Inspiration & Credit
+
+Citrus was inspired by [**Tangerine for Mac**](https://tangerineformac.com) — we loved its effortless cursor-first radial file conversion workflow so much that we built a native open-source counterpart for Linux (Omarchy & Hyprland). If you're on macOS, check out the original Tangerine!
 
 ## Install (Omarchy / Arch Linux)
 
