@@ -1,4 +1,9 @@
-# Citrus
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/citrus-wordmark-dark.webp">
+    <img src="docs/assets/citrus-wordmark-light.webp" alt="Citrus" width="300">
+  </picture>
+</h1>
 
 ![Citrus](screenshot.png)
 
